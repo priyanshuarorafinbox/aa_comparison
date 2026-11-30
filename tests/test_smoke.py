@@ -98,6 +98,7 @@ class SmokeTest(unittest.TestCase):
         self.assertEqual(s["report_file"], "sessions/s-old__s-new.xlsx")
         tracker = list(load_workbook(os.path.join(out, "tracker.xlsx")).active.iter_rows(values_only=True))
         self.assertEqual(tracker[1][:3] + tracker[1][4:6], (1, "testbank", "s-old", "Pending", None))
+        self.assertEqual(tracker[1][6:9], ("none", 0, 0))
         unmatched = list(wb["Unmatched"].iter_rows(values_only=True))
         self.assertEqual([(r[0], r[2], r[-1]) for r in unmatched[1:]], [("old", "s-gone", "no_xml")])
 

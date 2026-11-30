@@ -289,7 +289,14 @@ def write_overview(out_path, summary, roll, unmatched, errors=(), mapping=()):
 # --------------------------------------------------------------------------- review tracker
 
 REVIEW_STATUSES = ["Pending", "In review", "Done", "Issue found"]
-TRACKER_COLS = ["s_no", "bank_name", "session_id", "report_file", "status", "reviewer_name", "compare_result"]
+TRACKER_COLS = ["s_no", "bank_name", "session_id", "report_file", "status", "reviewer_name",
+                "salary_in", "old_salary_txns", "new_salary_txns", "compare_result"]
+
+
+def salary_in(old_n, new_n):
+    """Which side has salary transactions: both / old only / new only / none."""
+    return {(True, True): "both", (True, False): "old only",
+            (False, True): "new only", (False, False): "none"}[(bool(old_n), bool(new_n))]
 
 
 def compare_result(s):
@@ -350,15 +357,16 @@ def write_tracker(out_path, summary):
         c.fill, c.font = HEAD_FILL, HEAD_FONT
     for i, (sid, s) in enumerate(sorted(cases.items(), key=lambda kv: (str(kv[1].get("bank")), str(kv[0]))), 1):
         old = kept.get(sid, {})
+        so, sn = s.get("salary_txn_old") or 0, s.get("salary_txn_new") or 0
         ws.append([i, s.get("bank"), sid, s.get("report_file"), old.get("status") or "Pending",
-                   old.get("reviewer_name"), compare_result(s)])
+                   old.get("reviewer_name"), salary_in(so, sn), so, sn, compare_result(s)])
         link = ws.cell(row=i + 1, column=4)
         if link.value:
             link.hyperlink, link.style = link.value, "Hyperlink"
     dv = DataValidation(type="list", formula1='"%s"' % ",".join(REVIEW_STATUSES), allow_blank=True)
     ws.add_data_validation(dv)
     dv.add("E2:E%d" % max(2, len(cases) + 1))
-    for col, w in zip("ABCDEFG", (7, 14, 40, 60, 14, 20, 60)):
+    for col, w in zip("ABCDEFGHIJ", (7, 14, 40, 60, 14, 20, 12, 10, 10, 60)):
         ws.column_dimensions[col].width = w
     ws.freeze_panes = "A2"
     ws.auto_filter.ref = ws.dimensions

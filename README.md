@@ -79,7 +79,9 @@ output/<run>/
 
 **tracker.xlsx** columns: `s_no`, `bank_name`, `session_id` (old session id), `report_file` (click to
 open that case's report), `status` (dropdown: Pending / In review / Done / Issue found),
-`reviewer_name` (blank, reviewers fill it), `compare_result` (one-line outcome). Rebuilding the
+`reviewer_name` (blank, reviewers fill it), `salary_in` (both / old only / new only / none:
+which side has salary transactions; filter on it to review salary cases), `old_salary_txns`,
+`new_salary_txns`, `compare_result` (one-line outcome). Rebuilding the
 tracker keeps every `status` and `reviewer_name` already filled in and only adds new cases.
 To rebuild it from whatever session reports exist (also while a run is still going):
 
