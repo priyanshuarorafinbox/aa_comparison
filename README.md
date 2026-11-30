@@ -121,6 +121,16 @@ File names don't matter: any `.json` whose `accounts` each have a `data` block i
 bank + account number + transaction start date (Statement Details sheet), preferring the Excel in
 the same session folder. The folder structure is kept in the local cache so that preference still works.
 
+### Download one report from S3
+
+`notebooks/download_report.ipynb`: paste the tracker's `report_file` (or just a session id) into
+`REPORT`, run all cells, and the report is downloaded to `downloads/` and opened. Needs
+`aws sso login --profile finbox-data-dev` first. To run it with this repo's environment:
+
+```bash
+.venv/bin/pip install notebook && .venv/bin/jupyter notebook notebooks/download_report.ipynb
+```
+
 ## How it compares
 
 - Transactions are matched on **date (day only) + amount + type + note**, not on hash. A dropped

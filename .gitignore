@@ -11,3 +11,4 @@ reports/
 *.json
 *.csv
 .DS_Store
+downloads/
