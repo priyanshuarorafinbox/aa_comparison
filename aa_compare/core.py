@@ -754,6 +754,10 @@ def compare_salary(od, nd, oxl, nxl, otx, ntx):
     return metric_rows, rows
 
 
+# Same bank, different code in the new system: not a real difference. Add pairs as (old, new).
+BANK_CODE_RENAMES = {("karur", "kvbl"), ("ausfbnk", "aubl")}
+
+
 def compare_account(oacc, nacc, oxl=None, nxl=None):
     od, nd = oacc.get("data", {}), nacc.get("data", {})
     ctx = session_context(od, nd)
@@ -775,6 +779,8 @@ def compare_account(oacc, nacc, oxl=None, nxl=None):
             if c is None:
                 continue
             typ, reason = c
+            if path[-1] in ("bank", "bank_name") and (str(a).lower(), str(b).lower()) in BANK_CODE_RENAMES:
+                typ, reason = "cosmetic", "bank code renamed in new system (%s -> %s)" % (a, b)
             if typ == "real":
                 why = explain_real(section, path, a, b, ctx, txn_changes)
                 reason = reason if (reason.startswith("date differs") and why == "value changed") else why
