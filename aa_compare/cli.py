@@ -67,9 +67,12 @@ def compare_pair(od, nd, of, nf, method, old_xl, new_xl):
     Returns (summary_rows, field_rows, txn_rows, salary_metric_rows, salary_txn_rows).
     """
     summary, fields, txns, sal_metrics, sal_txns = [], [], [], [], []
-    n_accounts = {account_key(a)[:2]: a for a in nd.get("accounts", [])}
+    # accounts are matched on account number only: bank codes can be renamed in the new system
+    # (e.g. karur -> kvbl, ausfbnk -> aubl); that rename still shows up as an account_details diff
+    n_accounts = {account_key(a)[1]: a for a in nd.get("accounts", [])}
+    single = len(od.get("accounts", [])) == 1 and len(nd.get("accounts", [])) == 1
     for oacc in od.get("accounts", []):
-        nacc = n_accounts.get(account_key(oacc)[:2])
+        nacc = n_accounts.get(account_key(oacc)[1]) or (nd["accounts"][0] if single else None)
         if nacc is None:
             continue
         acct = account_key(oacc)
@@ -204,6 +207,8 @@ def run(argv=None):
         name = report_name(od, nd, of)
         try:
             srows, fields, txns, sal_metrics, sal_txns = compare_pair(od, nd, of, nf, method, old_xl, new_xl)
+            if not srows:
+                raise ValueError("no account in old matches an account in new (account numbers differ)")
             for s in srows:
                 s["report_file"] = "sessions/" + name
             write_session_report(os.path.join(out_dir, "sessions", name), srows, fields, txns, sal_metrics, sal_txns)
