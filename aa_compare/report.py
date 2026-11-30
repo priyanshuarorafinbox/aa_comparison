@@ -284,3 +284,83 @@ def write_overview(out_path, summary, roll, unmatched, errors=(), mapping=()):
     add_sheet(wb, "Errors", eh, [[e.get(h) for h in eh] for e in errors],
               widths={"old_session_id": 40, "new_session_id": 40, "old_file": 60, "new_file": 60, "error": 80})
     wb.save(out_path)
+
+
+# --------------------------------------------------------------------------- review tracker
+
+REVIEW_STATUSES = ["Pending", "In review", "Done", "Issue found"]
+TRACKER_COLS = ["s_no", "bank_name", "session_id", "report_file", "status", "reviewer_name", "compare_result"]
+
+
+def compare_result(s):
+    """One-line outcome of a case from its Summary row."""
+    real, txns = s.get("real_total") or 0, s.get("txn_changed") or 0
+    gone = sum(s.get(k) or 0 for k in ("txn_only_old", "txn_only_new", "txn_dup_old"))
+    if not (real or txns or gone):
+        return "no real differences"
+    return "differences: %d fields, %d txns changed, %d txns only on one side" % (real, txns, gone)
+
+
+def tracker_rows_from_sessions(out_dir):
+    """Summary rows read back from out_dir/sessions/*.xlsx (works while a run is still going)."""
+    import os
+
+    from openpyxl import load_workbook
+
+    rows = []
+    sess = os.path.join(out_dir, "sessions")
+    for name in sorted(os.listdir(sess)) if os.path.isdir(sess) else []:
+        if not name.endswith(".xlsx") or name.startswith("~$"):
+            continue
+        try:
+            wb = load_workbook(os.path.join(sess, name), read_only=True)
+            data = list(wb["Summary"].iter_rows(values_only=True))
+            wb.close()
+        except Exception:  # noqa: BLE001 - a file still being written is skipped this time
+            continue
+        for r in data[1:]:
+            rows.append(dict(zip(data[0], r), report_file="sessions/" + name))
+    return rows
+
+
+def write_tracker(out_path, summary):
+    """Review tracker: one row per compared case. Keeps status / reviewer_name already filled in."""
+    import os
+
+    from openpyxl import load_workbook
+    from openpyxl.worksheet.datavalidation import DataValidation
+
+    kept = {}
+    if os.path.isfile(out_path):
+        wb = load_workbook(out_path)
+        ws = wb.active
+        hdr = [c.value for c in ws[1]]
+        for r in ws.iter_rows(min_row=2, values_only=True):
+            d = dict(zip(hdr, r))
+            if d.get("session_id"):
+                kept[d["session_id"]] = d
+    cases = {}
+    for s in summary:  # one row per case (a case with several accounts keeps its first bank)
+        cases.setdefault(s.get("old_session_id"), s)
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Tracker"
+    ws.append(TRACKER_COLS)
+    for c in ws[1]:
+        c.fill, c.font = HEAD_FILL, HEAD_FONT
+    for i, (sid, s) in enumerate(sorted(cases.items(), key=lambda kv: (str(kv[1].get("bank")), str(kv[0]))), 1):
+        old = kept.get(sid, {})
+        ws.append([i, s.get("bank"), sid, s.get("report_file"), old.get("status") or "Pending",
+                   old.get("reviewer_name"), compare_result(s)])
+        link = ws.cell(row=i + 1, column=4)
+        if link.value:
+            link.hyperlink, link.style = link.value, "Hyperlink"
+    dv = DataValidation(type="list", formula1='"%s"' % ",".join(REVIEW_STATUSES), allow_blank=True)
+    ws.add_data_validation(dv)
+    dv.add("E2:E%d" % max(2, len(cases) + 1))
+    for col, w in zip("ABCDEFG", (7, 14, 40, 60, 14, 20, 60)):
+        ws.column_dimensions[col].width = w
+    ws.freeze_panes = "A2"
+    ws.auto_filter.ref = ws.dimensions
+    wb.save(out_path)
+    return len(cases)

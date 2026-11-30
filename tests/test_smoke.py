@@ -86,7 +86,7 @@ class SmokeTest(unittest.TestCase):
                       "--map", "s3://bucket/map.csv", "--out", os.path.join(self.tmp, "out"),
                       "--upload", "s3://bucket/reports/", "--cache-dir", cache])
         self.assertEqual(sorted(k for _b, k, _s in self.fake.uploads),
-                         ["reports/sessions/s-old__s-new.xlsx", "reports/summary.xlsx"])
+                         ["reports/sessions/s-old__s-new.xlsx", "reports/summary.xlsx", "reports/tracker.xlsx"])
         out = os.path.join(self.tmp, "out")
         wb = load_workbook(os.path.join(out, "sessions", "s-old__s-new.xlsx"), read_only=True)
         self.assertIn("Field Diffs", wb.sheetnames)
@@ -96,6 +96,8 @@ class SmokeTest(unittest.TestCase):
         self.assertEqual((s["match"], s["txn_same"], s["txn_changed"], s["txn_category_changed"]),
                          ("mapping", 1, 1, 1))
         self.assertEqual(s["report_file"], "sessions/s-old__s-new.xlsx")
+        tracker = list(load_workbook(os.path.join(out, "tracker.xlsx")).active.iter_rows(values_only=True))
+        self.assertEqual(tracker[1][:3] + tracker[1][4:6], (1, "testbank", "s-old", "Pending", None))
         unmatched = list(wb["Unmatched"].iter_rows(values_only=True))
         self.assertEqual([(r[0], r[2], r[-1]) for r in unmatched[1:]], [("old", "s-gone", "no_xml")])
 

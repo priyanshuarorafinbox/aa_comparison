@@ -73,7 +73,18 @@ aa-compare --old /data/old --new /data/new --map mapping.csv --out output/my_run
 ```
 output/<run>/
   summary.xlsx                 all sessions: one row per account, rollup, unmatched, errors
+  tracker.xlsx                 review tracker: one row per compared case
   sessions/<session_id>.xlsx   full old-vs-new report for one session
+```
+
+**tracker.xlsx** columns: `s_no`, `bank_name`, `session_id` (old session id), `report_file` (click to
+open that case's report), `status` (dropdown: Pending / In review / Done / Issue found),
+`reviewer_name` (blank, reviewers fill it), `compare_result` (one-line outcome). Rebuilding the
+tracker keeps every `status` and `reviewer_name` already filled in and only adds new cases.
+To rebuild it from whatever session reports exist (also while a run is still going):
+
+```bash
+aa-compare --tracker-only --out output/incred_10k
 ```
 
 A session file is named `<old_session_id>__<new_session_id>.xlsx` when the two ids differ, and

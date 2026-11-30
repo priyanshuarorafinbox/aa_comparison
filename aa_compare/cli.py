@@ -22,6 +22,7 @@ Results stay local unless --upload is given (shared output for this run:
 --out           Local output folder (default output/). It gets:
                   sessions/<session_id>.xlsx   one full old-vs-new report per session
                   summary.xlsx                 one row per session + rollup across all sessions
+                  tracker.xlsx                 review tracker (status / reviewer_name kept on rebuild)
 --upload        Also upload that folder, same layout, to this s3:// prefix. Off by default.
 
 S3 access uses boto3's default credential chain; --profile / --region override it.
@@ -35,7 +36,8 @@ from collections import Counter
 from . import s3 as s3io
 from .core import (account_key, compare_account, excel_for, find_outputs, list_files, load_json,
                    load_map, pair_sessions, read_excel)
-from .report import add_to_rollup, new_rollup, write_overview, write_session_report
+from .report import (add_to_rollup, new_rollup, tracker_rows_from_sessions, write_overview,
+                     write_session_report, write_tracker)
 
 # Default inputs: the Incred 10k-case comparison run. Override with --old / --new.
 S3_ROOT = "s3://fbx-data-science/individual/priyanshu/comparsion_aa/incred_10k_cases/"
@@ -149,6 +151,8 @@ def run(argv=None):
     ap.add_argument("--upload", help="also upload the output folder to this s3:// prefix (default: local only)")
     ap.add_argument("--profile", help="AWS profile name (default: boto3 default chain)")
     ap.add_argument("--region", help="AWS region (default: from profile/env)")
+    ap.add_argument("--tracker-only", action="store_true",
+                    help="only (re)build <out>/tracker.xlsx from the session reports already in --out, then stop")
     ap.add_argument("--cache-dir", default=".s3_cache",
                     help="where s3:// inputs are downloaded (default: %(default)s)")
     args = ap.parse_args(argv)
@@ -168,6 +172,10 @@ def run(argv=None):
     out_dir = args.out
     if out_dir.lower().endswith(".xlsx"):
         raise SystemExit("--out is a folder now (one Excel per session goes inside it), not an .xlsx file")
+    if args.tracker_only:
+        n = write_tracker(os.path.join(out_dir, "tracker.xlsx"), tracker_rows_from_sessions(out_dir))
+        print("wrote %s  (%d cases)" % (os.path.join(out_dir, "tracker.xlsx"), n))
+        return 0
     os.makedirs(os.path.join(out_dir, "sessions"), exist_ok=True)
 
     old_paths = resolve_inputs(args.old, os.path.join(args.cache_dir, "old"), get_client)
@@ -210,6 +218,7 @@ def run(argv=None):
             i, len(pairs), name, len(fields), len(txns), sum(1 for t in txns if t["status"] != "same")))
 
     write_overview(os.path.join(out_dir, "summary.xlsx"), summary, roll, unmatched, errors, mapping)
+    write_tracker(os.path.join(out_dir, "tracker.xlsx"), summary)
     print("wrote %s  (%d session reports, %d errors, %d unmatched)" % (
         out_dir, len(pairs) - len(errors), len(errors), len(unmatched)))
     if out_s3:
