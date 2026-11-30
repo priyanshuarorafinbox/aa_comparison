@@ -128,6 +128,18 @@ def compare_pair(od, nd, of, nf, method, old_xl, new_xl):
     return summary, fields, txns, sal_metrics, sal_txns
 
 def main(argv=None):
+    """Entry point: run, and turn AWS errors into one readable line instead of a traceback."""
+    from botocore.exceptions import BotoCoreError, ClientError
+
+    try:
+        return run(argv)
+    except (BotoCoreError, ClientError) as e:
+        raise SystemExit("AWS error: %s\n"
+                         "Check that you're logged in (aws sso login --profile <name>) and that --profile "
+                         "has access to the bucket." % e)
+
+
+def run(argv=None):
     ap = argparse.ArgumentParser(prog="aa-compare", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--old", nargs="+", default=[DEFAULT_OLD], help="default: %(default)s")
