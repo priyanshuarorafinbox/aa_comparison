@@ -1,0 +1,13 @@
+.venv/
+venv/
+__pycache__/
+*.egg-info/
+build/
+dist/
+.s3_cache/
+output/
+reports/
+*.xlsx
+*.json
+*.csv
+.DS_Store

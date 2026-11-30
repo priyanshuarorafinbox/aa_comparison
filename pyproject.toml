@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "aa-compare"
+version = "0.1.0"
+description = "Compare legacy vs new BankConnect AA insights outputs (local or S3) and write an Excel diff report"
+requires-python = ">=3.9"
+dependencies = ["openpyxl", "boto3"]
+
+[project.scripts]
+aa-compare = "aa_compare.cli:main"
+
+[tool.setuptools]
+packages = ["aa_compare"]
