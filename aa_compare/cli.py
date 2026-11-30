@@ -2,12 +2,13 @@
 
 Usage:
     aa-compare [--old <path|s3://...> ...] [--new <path|s3://...> ...] \\
-        [--map mapping.csv|s3://...] [--out output/] [--upload s3://...|none]
+        [--map mapping.csv|s3://...] [--out output/] [--upload s3://...]
 
-Without --old / --new it runs the Incred 10k cases:
+Without --old / --new it reads the Incred 10k cases:
     old     s3://fbx-data-science/individual/priyanshu/comparsion_aa/incred_10k_cases/old_legacy/
     new     s3://fbx-data-science/individual/priyanshu/comparsion_aa/incred_10k_cases/new_develop/
-    upload  s3://fbx-data-science/individual/priyanshu/comparsion_aa/incred_10k_cases/comparsion_output/
+Results stay local unless --upload is given (shared output for this run:
+    s3://fbx-data-science/individual/priyanshu/comparsion_aa/incred_10k_cases/comparsion_output/).
 
 --old / --new   One or more local folders (searched recursively), local files, or s3:// URIs
                 (an s3:// prefix is listed recursively; an s3:// object key is one file).
@@ -21,7 +22,7 @@ Without --old / --new it runs the Incred 10k cases:
 --out           Local output folder (default output/). It gets:
                   sessions/<session_id>.xlsx   one full old-vs-new report per session
                   summary.xlsx                 one row per session + rollup across all sessions
---upload        Also upload that folder, same layout, to an s3:// prefix ('none' = local only).
+--upload        Also upload that folder, same layout, to this s3:// prefix. Off by default.
 
 S3 access uses boto3's default credential chain; --profile / --region override it.
 """
@@ -40,7 +41,6 @@ from .report import add_to_rollup, new_rollup, write_overview, write_session_rep
 S3_ROOT = "s3://fbx-data-science/individual/priyanshu/comparsion_aa/incred_10k_cases/"
 DEFAULT_OLD = S3_ROOT + "old_legacy/"
 DEFAULT_NEW = S3_ROOT + "new_develop/"
-DEFAULT_UPLOAD = S3_ROOT + "comparsion_output/"
 
 
 def resolve_inputs(paths, cache_dir, get_client):
@@ -134,8 +134,7 @@ def main(argv=None):
     ap.add_argument("--new", nargs="+", default=[DEFAULT_NEW], help="default: %(default)s")
     ap.add_argument("--map")
     ap.add_argument("--out", default="output", help="local output folder (default: %(default)s)")
-    ap.add_argument("--upload", help="also upload the output folder to this s3:// prefix; 'none' to skip. "
-                                     "Default: %s when --old/--new are not given, else no upload" % DEFAULT_UPLOAD)
+    ap.add_argument("--upload", help="also upload the output folder to this s3:// prefix (default: local only)")
     ap.add_argument("--profile", help="AWS profile name (default: boto3 default chain)")
     ap.add_argument("--region", help="AWS region (default: from profile/env)")
     ap.add_argument("--cache-dir", default=".s3_cache",
@@ -149,11 +148,9 @@ def main(argv=None):
             _client.append(s3io.client(args.profile, args.region))
         return _client[0]
 
-    if args.upload is None and args.old == [DEFAULT_OLD] and args.new == [DEFAULT_NEW]:
-        args.upload = DEFAULT_UPLOAD
     out_s3 = None if (args.upload or "none").lower() == "none" else args.upload
     if out_s3 and not s3io.is_s3(out_s3):
-        raise SystemExit("--upload must be an s3:// prefix (or 'none')")
+        raise SystemExit("--upload must be an s3:// prefix")
     if s3io.is_s3(args.out):
         raise SystemExit("--out is a local folder; use --upload s3://... to also save to S3")
     out_dir = args.out

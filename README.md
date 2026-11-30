@@ -34,14 +34,21 @@ The data for this run is in S3:
 |---|---|
 | old (legacy) | `s3://fbx-data-science/individual/priyanshu/comparsion_aa/incred_10k_cases/old_legacy/` |
 | new (develop) | `s3://fbx-data-science/individual/priyanshu/comparsion_aa/incred_10k_cases/new_develop/` |
-| output (reports) | `s3://fbx-data-science/individual/priyanshu/comparsion_aa/incred_10k_cases/comparsion_output/` |
+| shared output (owner uploads only) | `s3://fbx-data-science/individual/priyanshu/comparsion_aa/incred_10k_cases/comparsion_output/` |
 
-These are the defaults, so `--old` / `--new` / `--upload` can be left out. The reports are saved
-locally in `--out` **and** uploaded to the output path above (same layout):
+Old and new are the defaults, so `--old` / `--new` can be left out. Results are saved **only
+locally** in `--out`:
 
 ```bash
 aws sso login --profile ds-data
-aa-compare --profile ds-data --out output/incred_10k
+aa-compare --profile ds-data --map s3://fbx-data-science/individual/priyanshu/comparsion_aa/incred_10k_cases/manifest.tsv --out output/incred_10k
+```
+
+Nothing is uploaded unless you pass `--upload`. Only the owner of the run uploads the final results
+to the shared output folder, so runs from different people don't mix:
+
+```bash
+aa-compare --profile ds-data --map s3://fbx-data-science/individual/priyanshu/comparsion_aa/incred_10k_cases/manifest.tsv --out output/incred_10k --upload s3://fbx-data-science/individual/priyanshu/comparsion_aa/incred_10k_cases/comparsion_output/
 ```
 
 Needs AWS credentials with read access to `fbx-data-science` (e.g. `--profile <name>`).
@@ -79,7 +86,7 @@ that fails is listed in the `Errors` sheet and the run carries on.
 | `--old`, `--new` | One or more local folders (searched recursively), local files, or `s3://` URIs. An `s3://` prefix is listed recursively; an `s3://` key ending in `.json`/`.xlsx` is a single file. Default: the Incred 10k-case S3 paths above. |
 | `--map` | Optional mapping file, local or `s3://`: comma-separated `.csv` or tab-separated `.tsv` (e.g. the teammate's `manifest.tsv`). Columns used: `old_session_id`, `new_session_id` (or `old_link_id`, `new_link_id`), and `status` if present; other columns are ignored. Pairs from the map show `match = mapping` in Summary. Sessions not in the map are auto-matched on bank + account number + transaction start date (`match = auto`). Sessions with no partner are listed in Unmatched with their `status` (e.g. `no_xml`, `session_failed_422`). |
 | `--out` | Local output folder (default `output/`). |
-| `--upload` | Also upload the output folder, same layout, to this `s3://` prefix. Default: the Incred `comparsion_output/` path when `--old`/`--new` are left out, otherwise no upload. `--upload none` keeps it local only. |
+| `--upload` | Also upload the output folder, same layout, to this `s3://` prefix. Off by default (local only). |
 | `--profile`, `--region` | Optional AWS profile / region. Default: boto3's normal credential chain (env vars, `~/.aws`, SSO, role). No keys are stored in this repo. |
 | `--cache-dir` | Where S3 inputs are mirrored (default `.s3_cache/`). Files already there with the same size are not downloaded again; delete the folder to force a fresh download. |
 
